@@ -80,26 +80,31 @@ def set_thermald(action):
 
 def dynamic_boost_state():
     result = subprocess.run(
-        ['/usr/bin/systemctl', '--no-pager', 'show', '--property=LoadState,ActiveState', 'nvidia-powerd.service'],
+        ['/usr/bin/systemctl', '--no-pager', 'show',
+         '--property=LoadState,ActiveState,UnitFileState', 'nvidia-powerd.service'],
         capture_output=True, text=True, timeout=5,
     )
     properties = dict(line.split('=', 1) for line in result.stdout.splitlines() if '=' in line)
     if result.returncode:
         raise RuntimeError(result.stderr.strip() or 'Cannot read nvidia-powerd status.')
-    return properties.get('LoadState'), properties.get('ActiveState')
+    return tuple(properties.get(name) for name in ('LoadState', 'ActiveState', 'UnitFileState'))
 
 
 def restart_dynamic_boost():
-    """Restart a running nvidia-powerd so Dynamic Boost re-reads the power source and the new profile."""
-    load, active = dynamic_boost_state()
-    if (load, active) != ('loaded', 'active'):
+    """Restart nvidia-powerd so Dynamic Boost re-reads the power source and the new profile."""
+    load, active, enabled = dynamic_boost_state()
+    running = (load, active) == ('loaded', 'active')
+    failed = (load, active, enabled) == ('loaded', 'failed', 'enabled')
+    if not (running or failed):
         return ''
-    result = subprocess.run(
-        ['/usr/bin/systemctl', '--no-pager', 'restart', 'nvidia-powerd.service'],
-        capture_output=True, text=True, timeout=10,
-    )
-    if result.returncode:
-        raise RuntimeError(result.stderr.strip() or 'Could not restart nvidia-powerd.')
+    # systemd rate-limits starts and leaves a limited unit failed, so clear that first.
+    for action in ('reset-failed', 'restart'):
+        result = subprocess.run(
+            ['/usr/bin/systemctl', '--no-pager', action, 'nvidia-powerd.service'],
+            capture_output=True, text=True, timeout=10,
+        )
+        if result.returncode:
+            raise RuntimeError(result.stderr.strip() or f'Could not {action} nvidia-powerd.')
     if dynamic_boost_state()[1] != 'active':
         raise RuntimeError('nvidia-powerd is not active after the restart request.')
     return ' Dynamic Boost daemon restarted.'

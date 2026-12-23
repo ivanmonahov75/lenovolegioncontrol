@@ -157,8 +157,11 @@ selects the existing firmware preset. The desktop app applies saved limits
 through `profile apply`.
 
 Every successful profile switch through the app or CLI also restarts
-`nvidia-powerd` (NVIDIA Dynamic Boost) when that service is running, so it
-re-reads the power source and the new profile. A stopped or uninstalled daemon
-is left alone, and a failed restart is reported without undoing the switch.
+`nvidia-powerd` (NVIDIA Dynamic Boost) when that service is running, or starts it
+again when it has failed, so it re-reads the power source and the new profile.
+Without the daemon the GPU stays at its lowest power limit. A stopped, disabled,
+masked or uninstalled daemon is left alone. systemd's start limit is cleared
+first, because it otherwise blocks the daemon after a few switches. A failed
+restart is reported without undoing the switch.
 
 Python 3.9+; no additional packages for the CLI.
