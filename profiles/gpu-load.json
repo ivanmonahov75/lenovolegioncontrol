@@ -1,0 +1,6 @@
+{
+  "name": "GPU Load",
+  "base_mode": "max-power",
+  "sustained_w": 0,
+  "boost_w": 0
+}

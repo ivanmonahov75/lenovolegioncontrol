@@ -1,0 +1,5 @@
+{
+  "name": "Super Battery",
+  "base_mode": "low-power",
+  "cpu_cap_w": 20
+}
